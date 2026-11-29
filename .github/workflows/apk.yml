@@ -1,0 +1,72 @@
+# Kumbara APK'ları — iki ayrı uygulama, tek derleme:
+#   Kumbara.apk       (com.azat.kumbara)     → kumbara.html      — bakiye görünümü
+#   Kumbara-Bank.apk  (com.azat.kumbarabank) → kumbara-bank.html — işlem ekleme / yönetim
+#
+# (2026-11-30) Şimdilik YALNIZCA elle çalıştırılır: kök sürüm onaylanmadan APK yayına çıkmasın.
+# Onaydan sonra buraya push tetikleyicisi eklenir:
+#   push: { branches: [main], paths: [android/**, .github/workflows/apk.yml, kumbara.html, kumbara-bank.html, icon-192.png, icon-512.png, manifest.json] }
+name: APK
+on:
+  workflow_dispatch:
+    inputs:
+      yeni_anahtar:
+        description: "Yalnizca bilerek: evet yazilirsa sifreli anahtar yoksa YENI imza anahtari uretilir (telefonlarda yeniden kurulum gerekir)"
+        default: hayir
+permissions:
+  contents: write
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - name: Imza anahtari
+        # Anahtar depoda yalnızca şifreli durur (android/imza.jks.enc). Parola: depo ayarlarındaki IMZA_PAROLASI gizli değeri.
+        # Şifreli anahtar yoksa ilk derlemede yenisi üretilir, şifrelenip depoya eklenir. Parola hiçbir yere yazılmaz.
+        env:
+          PAROLA: ${{ secrets.IMZA_PAROLASI }}
+        run: |
+          if [ -z "$PAROLA" ] || [ ${#PAROLA} -lt 12 ]; then
+            echo "::error::IMZA_PAROLASI gizli degeri yok ya da 12 karakterden kisa. Depo > Settings > Secrets and variables > Actions > New repository secret."
+            exit 1
+          fi
+          D="$RUNNER_TEMP/imza.jks"
+          if [ ! -f android/imza.jks.enc ] && [ "${{ github.event.inputs.yeni_anahtar }}" != "evet" ]; then
+            echo "::error::Sifreli imza anahtari (android/imza.jks.enc) bulunamadi. Silindiyse git gecmisinden geri getir. Yeni anahtar uretmek guncelleme zincirini koparir; bilerek isteniyorsa elle calistirip yeni_anahtar=evet sec."
+            exit 1
+          fi
+          if [ ! -f android/imza.jks.enc ]; then
+            keytool -genkeypair -keystore "$D" -storetype PKCS12 -storepass:env PAROLA -keypass:env PAROLA -alias imza \
+              -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=Azat, O=Azat, C=TR" >/dev/null
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$D" -out android/imza.jks.enc -pass env:PAROLA
+            git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add android/imza.jks.enc && git commit -q -m "Sifreli imza anahtari eklendi [kök-onay]" && git push -q
+          else
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in android/imza.jks.enc -out "$D" -pass env:PAROLA
+          fi
+          echo "::add-mask::$PAROLA"
+          echo "IMZA_DOSYA=$D" >> $GITHUB_ENV
+          echo "IMZA_PAROLA=$PAROLA" >> $GITHUB_ENV
+      - name: Derle
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --console=plain
+      - name: Imzayi dogrula
+        run: |
+          if ls android/app/build/outputs/apk/*/*unsigned*.apk android/app/build/outputs/apk/*/*/*unsigned*.apk 2>/dev/null | grep -q .; then echo "::error::APK imzasiz"; exit 1; fi
+          rm -f "$IMZA_DOSYA"
+      - name: Yayinla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/kasa/release/*.apk out/Kumbara.apk
+          cp android/app/build/outputs/apk/bank/release/*.apk out/Kumbara-Bank.apk
+          ls -la out
+          gh release delete apk -y --cleanup-tag 2>/dev/null || true
+          gh release create apk out/Kumbara.apk out/Kumbara-Bank.apk \
+            --title "Kumbara APK (derleme $GITHUB_RUN_NUMBER)" \
+            --notes "Kumbara.apk — bakiye görünümü. Kumbara-Bank.apk — işlem ekleme ve yönetim. Telefona indirip kur; yeni sürüm eskisinin üstüne kurulur." \
+            --latest

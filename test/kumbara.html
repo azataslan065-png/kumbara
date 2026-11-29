@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, minimum-scale=1, user-scalable=no" />
+<title>TEST · Kumbara</title>
+<link rel="manifest" href="./manifest.json" />
+<meta name="theme-color" content="#0F3B3A" />
+<link rel="icon" href="./icon-192.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<style>
+  :root{
+    --vault:#0F3B3A;
+    --vault-dark:#0A2B2A;
+    --vault-darker:#071F1E;
+    --gold:#D4A537;
+    --gold-light:#E8C468;
+    --clay:#E8A0A0;
+    --clay-dark:#C97C7C;
+    --cream:#F5EDE3;
+    --line:rgba(245,237,227,0.14);
+    --line-strong:rgba(245,237,227,0.24);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 85% 0%, rgba(212,165,55,0.16), transparent 45%),
+      var(--vault);
+    color:var(--cream);
+    font-family:'Georgia', 'Iowan Old Style', serif;
+    display:flex;
+    justify-content:center;
+    padding:48px 20px 80px;
+  }
+  .wrap{ width:100%; max-width:640px; }
+  .eyebrow{
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size:13px;
+    color:var(--gold-light);
+    margin:0 0 6px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .dot{ width:7px; height:7px; border-radius:50%; background:var(--gold-light); animation:pulse 1.8s infinite; }
+  @keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:0.3; } }
+  h1{ font-size:38px; font-weight:400; letter-spacing:-0.01em; margin:0 0 40px; }
+  h1 em{ font-style:italic; color:var(--gold-light); }
+
+  .totals{ display:flex; flex-direction:column; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+  .total-row{ display:flex; align-items:center; gap:14px; justify-content:space-between; padding:18px 24px; background:var(--vault-dark); }
+  .total-left{ display:flex; align-items:center; gap:12px; min-width:0; }
+  .cur-badge{
+    width:34px; height:34px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--vault-darker); border:1px solid var(--line);
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:13px; color:var(--gold-light);
+    overflow:hidden;
+  }
+  .cur-badge img{ width:100%; height:100%; object-fit:cover; }
+  .total-row .cur{ font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:13px; color:rgba(245,237,227,0.5); }
+  .total-row .val{ font-size:28px; letter-spacing:-0.01em; transition:opacity .3s; }
+  .total-row .val.flash{ color:var(--gold-light); }
+
+  .empty-state{ text-align:center; padding:40px 0; color:rgba(245,237,227,0.4); font-style:italic; }
+
+  .meta{ display:flex; justify-content:space-between; margin-top:20px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:12px; color:rgba(245,237,227,0.35); }
+
+  /* ---------- detailed history ---------- */
+  .history{ margin-top:52px; }
+  .history-head{ display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:4px; }
+  .history-head h2{ font-size:16px; font-weight:400; margin:0; color:rgba(245,237,227,0.75); }
+  .history-head span{ font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:12px; color:rgba(245,237,227,0.4); }
+  .filter-row{ display:flex; gap:8px; margin:14px 0 4px; flex-wrap:wrap; }
+  .chip{
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size:11px;
+    padding:7px 12px;
+    border-radius:20px;
+    border:1px solid var(--line-strong);
+    background:transparent;
+    color:rgba(245,237,227,0.55);
+    cursor:pointer;
+    transition:border-color .15s, color .15s, background-color .15s;
+  }
+  .chip.on{ background:var(--gold); border-color:var(--gold); color:var(--vault-darker); font-weight:600; }
+  .entry{ display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .entry .cur-badge{ width:30px; height:30px; font-size:11px; }
+  .entry .amt{ font-size:19px; flex:1; }
+  .entry .amt.dep{ color:var(--gold-light); }
+  .entry .amt.wd{ color:var(--clay); }
+  .entry .note{ font-size:13px; color:rgba(245,237,227,0.45); flex:1; }
+  .entry .time{ font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:11px; color:rgba(245,237,227,0.35); flex-shrink:0; }
+  .empty{ color:rgba(245,237,227,0.35); font-size:14px; padding:20px 0; font-style:italic; }
+
+  .load-more{
+    display:block;
+    width:100%;
+    margin-top:8px;
+    padding:12px;
+    background:transparent;
+    border:1px solid var(--line);
+    border-radius:3px;
+    color:rgba(245,237,227,0.55);
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size:12px;
+    cursor:pointer;
+    transition:border-color .15s, color .15s;
+  }
+  .load-more:hover{ border-color:var(--gold); color:var(--gold-light); }
+
+  /* ---------- goal bars ---------- */
+  .goal-wrap{ background:var(--vault-dark); padding:0 24px 14px; }
+  .goal-track{ height:5px; background:var(--vault-darker); border-radius:3px; overflow:hidden; }
+  .goal-fill{ height:100%; background:var(--gold); transition:width .4s; }
+  .goal-text{ display:flex; justify-content:space-between; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:10px; color:rgba(245,237,227,0.4); margin-top:5px; }
+  .goal-eta{ font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:10px; color:var(--gold-light); opacity:0.8; margin-top:3px; }
+
+  /* ---------- grand total ---------- */
+  .grand-total{ margin-top:20px; padding:20px 24px; background:var(--vault-dark); border:1px solid var(--line); border-radius:4px; text-align:center; }
+  .grand-total .label{ font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px; color:rgba(245,237,227,0.45); margin-bottom:6px; }
+  .grand-total .amount{ font-size:32px; color:var(--gold-light); }
+  .grand-total .fx-note{ font-size:11px; color:rgba(245,237,227,0.35); margin-top:8px; font-style:italic; }
+
+  /* ---------- charts ---------- */
+  .charts{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px; }
+  @media(max-width:520px){ .charts{ grid-template-columns:1fr; } }
+  .chart-card{ background:var(--vault-dark); border:1px solid var(--line); border-radius:4px; padding:18px; }
+  .chart-card h3{ margin:0 0 14px; font-size:12px; font-weight:400; color:rgba(245,237,227,0.6); font-family:ui-monospace,'SF Mono',Menlo,monospace; letter-spacing:0.02em; }
+  .chart-empty{ color:rgba(245,237,227,0.3); font-size:12px; font-style:italic; padding:30px 0; text-align:center; }
+  .chart-note{ font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:10px; color:rgba(245,237,227,0.3); text-align:center; margin-top:8px; }
+  .donut-legend{ display:flex; flex-wrap:wrap; gap:7px 14px; margin-top:12px; justify-content:center; }
+  .donut-legend .item{ display:flex; align-items:center; gap:6px; font-size:11px; font-family:ui-monospace,'SF Mono',Menlo,monospace; color:rgba(245,237,227,0.55); }
+  .donut-legend .swatch{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+  /* ---------- monthly summary ---------- */
+  .summary-box{ margin-top:20px; padding:16px 24px; background:var(--vault-dark); border:1px solid var(--line); border-radius:4px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:12px; color:rgba(245,237,227,0.55); display:flex; flex-wrap:wrap; gap:8px 20px; }
+  .summary-box b{ color:var(--gold-light); font-family:'Georgia',serif; font-size:14px; }
+
+  /* ---------- search ---------- */
+  .search-input{ width:100%; background:var(--vault-darker); border:1px solid var(--line); border-radius:3px; padding:10px 12px; color:var(--cream); font-family:'Georgia',serif; font-size:14px; margin:14px 0 0; outline:none; transition:border-color .2s; }
+  .search-input::placeholder{ color:rgba(245,237,227,0.3); }
+  .search-input:focus{ border-color:var(--gold); }
+
+  .entry .who{ font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:10px; color:rgba(245,237,227,0.3); flex-shrink:0; }
+
+  /* ---------- entry row (iki satir) ---------- */
+  .entry-main{ flex:1; min-width:0; }
+  .entry-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .entry-top .amt{ flex:0 0 auto; }
+  .entry-sub{
+    font-family:ui-monospace,'SF Mono',Menlo,monospace;
+    font-size:11px; color:rgba(245,237,227,0.35);
+    margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .entry-sub .note-txt{ color:rgba(245,237,227,0.55); font-family:'Georgia',serif; font-size:13px; }
+  .tag-chip{
+    font-family:ui-monospace,'SF Mono',Menlo,monospace;
+    font-size:10px; padding:3px 8px; border-radius:10px;
+    border:1px solid var(--line-strong); color:rgba(245,237,227,0.5); flex-shrink:0;
+  }
+  .tag-chip.pot{ color:var(--gold-light); border-color:rgba(212,165,55,0.4); }
+
+  /* ---------- bolmeler ---------- */
+  .sec-title{
+    font-family:ui-monospace,'SF Mono',Menlo,monospace;
+    font-size:12px; font-weight:400; letter-spacing:0.02em;
+    color:rgba(245,237,227,0.6); margin:28px 0 12px;
+  }
+  .pot-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media(max-width:520px){ .pot-grid{ grid-template-columns:1fr; } }
+  .pot-card{ background:var(--vault-dark); border:1px solid var(--line); border-radius:4px; padding:16px 18px; }
+  .pot-name{ font-size:15px; margin-bottom:2px; }
+  .pot-val{ font-size:22px; color:var(--gold-light); letter-spacing:-0.01em; }
+  .pot-card .goal-track{ margin-top:10px; }
+  .pot-card .goal-text{ margin-top:5px; }
+
+  /* ---------- genel hedef ---------- */
+  .total-goal{ margin-top:14px; }
+  .total-goal .goal-track{ height:6px; background:var(--vault-darker); border-radius:3px; overflow:hidden; }
+  .total-goal .goal-text{ justify-content:center; gap:10px; }
+
+  /* ---------- etiket dagilimi ---------- */
+  .tag-row{ display:flex; align-items:center; gap:10px; margin-bottom:9px; }
+  .tag-name{ font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px; color:rgba(245,237,227,0.6); width:84px; flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tag-bar{ flex:1; height:8px; background:var(--vault-darker); border-radius:4px; overflow:hidden; }
+  .tag-bar span{ display:block; height:100%; border-radius:4px; }
+  .tag-val{ font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px; color:rgba(245,237,227,0.45); flex-shrink:0; }
+
+  /* ---------- bu ay / kur farki ---------- */
+  .split-main{ font-size:28px; color:var(--gold-light); text-align:center; margin-bottom:12px; }
+  .split-rows{ display:flex; flex-direction:column; gap:7px; }
+  .split-rows > div{ display:flex; justify-content:space-between; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:12px; color:rgba(245,237,227,0.55); }
+  .split-rows > div span:last-child{ color:var(--cream); }
+</style>
+</head>
+<body>
+<!-- TEST SÜRÜMÜ: ayrı veritabanı (kumbara_test), gerçek veriye dokunmaz -->
+<div id="testBandi" style="position:fixed;left:50%;top:calc(4px + env(safe-area-inset-top));transform:translateX(-50%);z-index:2147482000;pointer-events:none;background:#f59e0b;color:#1a1200;font:800 10px/1 system-ui,sans-serif;letter-spacing:.14em;padding:4px 10px;border-radius:999px;opacity:.92">TEST SÜRÜMÜ</div>
+
+<div class="wrap">
+  <p class="eyebrow"><span class="dot"></span> KUMBARA / canlı</p>
+  <h1>Şu anda <em>ne kadar</em> var?</h1>
+
+  <div class="totals" id="totals">
+    <div class="empty-state">Bank'tan veri geldiğinde burada görünecek.</div>
+  </div>
+
+  <div class="grand-total" id="grandTotal" style="display:none;"></div>
+
+  <div id="potsSection"></div>
+
+  <div class="charts">
+    <div class="chart-card">
+      <h3>Para birimi dağılımı</h3>
+      <div id="donutChart"><div class="chart-empty">Yükleniyor…</div></div>
+    </div>
+    <div class="chart-card">
+      <h3>Bakiye geçmişi</h3>
+      <div id="lineChart"><div class="chart-empty">Yükleniyor…</div></div>
+    </div>
+  </div>
+
+  <div class="chart-card" id="tagCard" style="margin-top:16px; display:none;">
+    <h3>Etiket dağılımı — bu ay, girişler</h3>
+    <div id="tagChart"></div>
+  </div>
+
+  <div class="chart-card" id="fxSplit" style="margin-top:16px; display:none;"></div>
+
+  <div class="summary-box" id="monthlySummary"></div>
+
+  <div class="meta">
+    <span id="entryCount">0 işlem</span>
+    <span id="lastUpdate">—</span>
+  </div>
+
+  <div class="history">
+    <div class="history-head">
+      <h2>İşlem geçmişi</h2>
+      <span id="histCount">0 kayıt</span>
+    </div>
+    <input type="text" class="search-input" id="searchInput" placeholder="Not, etiket ya da bölmede ara…" />
+    <div class="filter-row" id="filterRow">
+      <button class="chip on" data-filter="all">Tümü</button>
+    </div>
+    <div id="entries"></div>
+    <button class="load-more" id="loadMoreBtn" style="display:none;">Daha fazla göster</button>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCV9fRLZ30pTDats1DZs8_xz4droboUfro",
+    authDomain: "kumbara-4919d.firebaseapp.com",
+    databaseURL: "https://kumbara-4919d-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "kumbara-4919d",
+    storageBucket: "kumbara-4919d.firebasestorage.app",
+    messagingSenderId: "277764488635",
+    appId: "1:277764488635:web:0b08f76737de421f0f589e"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const currenciesRef = db.ref('kumbara_test/currencies');
+  const entriesRef = db.ref('kumbara_test/entries');
+  const potsRef = db.ref('kumbara_test/pots');
+  const settingsRef = db.ref('kumbara_test/settings');
+
+  const totalsEl = document.getElementById('totals');
+  const countEl = document.getElementById('entryCount');
+  const updateEl = document.getElementById('lastUpdate');
+  const entriesEl = document.getElementById('entries');
+  const histCount = document.getElementById('histCount');
+  const filterRow = document.getElementById('filterRow');
+  const loadMoreBtn = document.getElementById('loadMoreBtn');
+  const grandTotalEl = document.getElementById('grandTotal');
+  const donutEl = document.getElementById('donutChart');
+  const lineEl = document.getElementById('lineChart');
+  const summaryEl = document.getElementById('monthlySummary');
+  const searchInput = document.getElementById('searchInput');
+
+  let currencies = {};
+  let entriesData = {};
+  let potsData = {};
+  let settingsData = {};
+  let previousTotals = {};
+  let lastTotals = {};
+  let firstLoad = true;
+  let activeFilter = 'all';
+  let searchTerm = '';
+  let visibleCount = 15;
+  let fxRates = null;
+  let fxStamp = null;
+  let fxFromCache = false;
+  const PAGE_SIZE = 15;
+  const PALETTE = ['#D4A537','#E8A0A0','#E8C468','#C97C7C','#8FBBB3','#B98CC7','#7FA0C9','#C9A87F'];
+
+  searchInput.addEventListener('input', () => {
+    searchTerm = searchInput.value.trim().toLowerCase();
+    visibleCount = PAGE_SIZE;
+    renderHistory(true);
+  });
+
+  /* ---------- kur: once onbellek, sonra ag ---------- */
+  const FX_KEY = 'kumbara_test_fx_v1';
+
+  function applyRates(rates, stamp, cached){
+    fxRates = rates;
+    fxRates.TRY = 1;
+    fxStamp = stamp || null;
+    fxFromCache = !!cached;
+    renderGrandTotal();
+    renderDonut();
+    renderLineChart();
+    renderTagChart();
+    renderFxSplit();
+  }
+
+  (function loadCachedRates(){
+    try{
+      const raw = localStorage.getItem(FX_KEY);
+      if(!raw) return;
+      const c = JSON.parse(raw);
+      if(c && c.rates && c.stamp) applyRates(c.rates, c.stamp, true);
+    }catch(e){ /* bozuk kayit: yoksay */ }
+  })();
+
+  fetch('https://open.er-api.com/v6/latest/TRY').then(r => r.json()).then(d => {
+    if(d && d.result === 'success' && d.rates){
+      const stamp = Date.now();
+      applyRates(d.rates, stamp, false);
+      try{ localStorage.setItem(FX_KEY, JSON.stringify({ rates: d.rates, stamp })); }catch(e){}
+    }
+  }).catch(() => { /* ag yoksa onbellekteki kur kullanilmaya devam eder */ });
+
+  function fxNote(){
+    if(!fxStamp) return '';
+    const d = new Date(fxStamp);
+    const txt = d.toLocaleString('tr-TR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+    const stale = (Date.now() - fxStamp) > 24*3600*1000;
+    return 'kur: ' + txt + (fxFromCache ? ' (kayıtlı)' : '') + (stale ? ' — güncel değil' : '');
+  }
+
+  // yerel kisaltmalari kur servisinin ISO kodlarina esle (TL -> TRY gibi)
+  const FX_ALIAS = { TL:'TRY', TRL:'TRY', YTL:'TRY', STG:'GBP', EURO:'EUR' };
+  function fxCode(code){
+    const c = String(code || '').trim().toUpperCase();
+    return FX_ALIAS[c] || c;
+  }
+
+  function convertToTRY(code, amount){
+    if(!fxRates) return null;
+    const r = fxRates[fxCode(code)];
+    if(!r) return null;
+    return amount / r;
+  }
+
+  // kayitta islem anindaki kur varsa onu kullan, yoksa bugunku kura dus
+  function entryTRY(it){
+    const amt = Number(it.amount || 0);
+    if(it.rate && it.rate > 0) return amt / it.rate;
+    return convertToTRY(it.currency, amt);
+  }
+
+  // kullanici metnini HTML'e basmadan once kacir
+  function esc(v){
+    return String(v == null ? '' : v)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function monthStartTs(){
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), 1).getTime();
+  }
+
+  function badgeHtml(cur, code){
+    if(cur && cur.logo) return `<img src="${cur.logo}" alt="${code}" />`;
+    if(cur && cur.symbol) return cur.symbol;
+    return code;
+  }
+  function curByCode(code){
+    return Object.values(currencies).find(c => c.code === code);
+  }
+
+  currenciesRef.on('value', snap => {
+    currencies = snap.val() || {};
+    renderTotals();
+    renderHistory();
+    renderGrandTotal();
+    renderDonut();
+    renderLineChart();
+    renderPots();
+  });
+
+  potsRef.on('value', snap => {
+    potsData = snap.val() || {};
+    renderPots();
+    renderHistory(true);
+  });
+
+  settingsRef.on('value', snap => {
+    settingsData = snap.val() || {};
+    renderGrandTotal();
+  });
+
+  entriesRef.orderByChild('timestamp').on('value', (snapshot) => {
+    entriesData = snapshot.val() || {};
+    updateEl.textContent = 'güncellendi: ' + new Date().toLocaleTimeString('tr-TR');
+    renderTotals();
+    renderHistory();
+    renderGrandTotal();
+    renderDonut();
+    renderLineChart();
+    renderMonthlySummary();
+    renderPots();
+    renderTagChart();
+    renderFxSplit();
+  }, (err) => {
+    totalsEl.innerHTML = '<div class="empty-state">Bağlantı hatası: ' + err.message + '</div>';
+  });
+
+  function renderTotals(){
+    const totals = {};
+    let count = 0;
+    Object.values(entriesData).forEach(item => {
+      if(!item || !item.currency || item.deleted) return;
+      const signed = item.type === 'withdraw' ? -Number(item.amount||0) : Number(item.amount||0);
+      totals[item.currency] = (totals[item.currency] || 0) + signed;
+      count++;
+    });
+
+    countEl.textContent = count + (count === 1 ? ' işlem' : ' işlem');
+
+    const currs = Object.keys(totals);
+    if(currs.length === 0){
+      totalsEl.innerHTML = '<div class="empty-state">Bank’tan veri geldiğinde burada görünecek.</div>';
+      previousTotals = {};
+      lastTotals = {};
+      firstLoad = false;
+      return;
+    }
+
+    currs.sort();
+    totalsEl.innerHTML = '';
+    currs.forEach(code => {
+      const cur = curByCode(code);
+      const value = totals[code];
+      const prev = previousTotals[code];
+      const changed = !firstLoad && prev !== undefined && prev !== value;
+
+      let goalHtml = '';
+      if(cur && cur.goal && cur.goal > 0){
+        const pct = Math.max(0, Math.min(100, (value / cur.goal) * 100));
+        const eta = goalEta(code, value, cur.goal);
+        goalHtml = `
+          <div class="goal-wrap">
+            <div class="goal-track"><div class="goal-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="goal-text"><span>%${pct.toFixed(0)}</span><span>hedef: ${(cur.symbol||'')}${cur.goal.toLocaleString('tr-TR')}</span></div>
+            ${eta ? `<div class="goal-eta">${eta}</div>` : ''}
+          </div>`;
+      }
+
+      const wrap = document.createElement('div');
+      wrap.className = 'total-row-wrap';
+      wrap.innerHTML = `
+        <div class="total-row">
+          <div class="total-left">
+            <div class="cur-badge">${badgeHtml(cur, code)}</div>
+            <span class="cur">${code}</span>
+          </div>
+          <span class="val${changed ? ' flash' : ''}">${(cur && cur.symbol) || ''}${value.toLocaleString('tr-TR',{minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+        </div>
+        ${goalHtml}
+      `;
+      totalsEl.appendChild(wrap);
+      if(changed) setTimeout(() => { const v = wrap.querySelector('.val'); if(v) v.classList.remove('flash'); }, 900);
+    });
+
+    previousTotals = totals;
+    lastTotals = totals;
+    firstLoad = false;
+  }
+
+  // son 90 gunun net birikimine bakip hedefe kalan sureyi tahmin et
+  function goalEta(code, current, goal){
+    const remaining = goal - current;
+    if(remaining <= 0) return 'hedefe ulaşıldı ✓';
+
+    const now = Date.now();
+    const since = now - 90*24*3600*1000;
+    let net = 0, firstStamp = null;
+
+    Object.values(entriesData).forEach(it => {
+      if(!it || it.deleted || it.currency !== code) return;
+      if(!it.timestamp || it.timestamp < since) return;
+      if(firstStamp === null || it.timestamp < firstStamp) firstStamp = it.timestamp;
+      net += (it.type === 'withdraw' ? -1 : 1) * Number(it.amount||0);
+    });
+
+    if(firstStamp === null || net <= 0) return null;
+
+    const days = Math.max(14, (now - firstStamp) / 86400000);
+    const perMonth = net / days * 30;
+    if(perMonth <= 0) return null;
+
+    const months = remaining / perMonth;
+    if(!isFinite(months) || months <= 0 || months > 120) return null;
+    if(months < 1) return 'bu hızla ~1 aydan az';
+    return 'bu hızla ~' + Math.round(months) + ' ay';
+  }
+
+  function renderGrandTotal(){
+    const codes = Object.keys(lastTotals);
+    if(codes.length === 0){ grandTotalEl.style.display = 'none'; return; }
+    grandTotalEl.style.display = 'block';
+    if(!fxRates){
+      grandTotalEl.innerHTML = '<div class="label">TOPLAM (₺ karşılığı)</div><div class="fx-note">Kur bilgisi yükleniyor…</div>';
+      return;
+    }
+    let sum = 0;
+    const missing = [];
+    codes.forEach(c => {
+      const conv = convertToTRY(c, lastTotals[c]);
+      if(conv === null) missing.push(c); else sum += conv;
+    });
+    const note = fxNote();
+
+    // genel hedef (bank'tan ayarlanir)
+    let goalHtml = '';
+    const goal = Number(settingsData.totalGoalTRY || 0);
+    if(goal > 0){
+      const pct = Math.max(0, Math.min(100, (sum / goal) * 100));
+      const left = goal - sum;
+      goalHtml = `
+        <div class="total-goal">
+          <div class="goal-track"><div class="goal-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          <div class="goal-text">
+            <span>%${pct.toFixed(0)}</span>
+            <span>hedef: ₺${goal.toLocaleString('tr-TR',{maximumFractionDigits:0})}</span>
+            <span>${left > 0 ? 'kalan: ₺' + left.toLocaleString('tr-TR',{maximumFractionDigits:0}) : 'ulaşıldı ✓'}</span>
+          </div>
+        </div>`;
+    }
+
+    grandTotalEl.innerHTML = `
+      <div class="label">TOPLAM (₺ karşılığı, tahmini)</div>
+      <div class="amount">₺${sum.toLocaleString('tr-TR',{minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+      ${note ? `<div class="fx-note">${note}</div>` : ''}
+      ${missing.length ? `<div class="fx-note">${missing.join(', ')} kur bulunamadığı için dahil edilmedi</div>` : ''}
+      ${goalHtml}
+    `;
+  }
+
+  /* ---------- bolmeler ---------- */
+  function potEta(potKey, current, goal){
+    const remaining = goal - current;
+    if(remaining <= 0) return 'hedefe ulaşıldı ✓';
+
+    const now = Date.now();
+    const since = now - 90*24*3600*1000;
+    let net = 0, firstStamp = null;
+
+    Object.values(entriesData).forEach(it => {
+      if(!it || it.deleted || it.pot !== potKey) return;
+      if(!it.timestamp || it.timestamp < since) return;
+      if(firstStamp === null || it.timestamp < firstStamp) firstStamp = it.timestamp;
+      net += (it.type === 'withdraw' ? -1 : 1) * Number(it.amount||0);
+    });
+
+    if(firstStamp === null || net <= 0) return null;
+    const days = Math.max(14, (now - firstStamp) / 86400000);
+    const perMonth = net / days * 30;
+    if(perMonth <= 0) return null;
+    const months = remaining / perMonth;
+    if(!isFinite(months) || months <= 0 || months > 120) return null;
+    return months < 1 ? 'bu hızla ~1 aydan az' : ('bu hızla ~' + Math.round(months) + ' ay');
+  }
+
+  function renderPots(){
+    const el = document.getElementById('potsSection');
+    const keys = Object.keys(potsData);
+    if(keys.length === 0){ el.innerHTML = ''; return; }
+
+    const bal = {};
+    Object.values(entriesData).forEach(it => {
+      if(!it || it.deleted || !it.pot) return;
+      bal[it.pot] = (bal[it.pot] || 0) + (it.type === 'withdraw' ? -1 : 1) * Number(it.amount||0);
+    });
+
+    const cards = keys.map(key => {
+      const pot = potsData[key];
+      const cur = curByCode(pot.currency);
+      const sym = (cur && cur.symbol) || pot.currency || '';
+      const v = bal[key] || 0;
+
+      let goalHtml = '';
+      if(pot.goal > 0){
+        const pct = Math.max(0, Math.min(100, (v / pot.goal) * 100));
+        const eta = potEta(key, v, pot.goal);
+        goalHtml = `
+          <div class="goal-track"><div class="goal-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          <div class="goal-text">
+            <span>%${pct.toFixed(0)}</span>
+            <span>hedef: ${esc(sym)}${Number(pot.goal).toLocaleString('tr-TR',{maximumFractionDigits:0})}</span>
+          </div>
+          ${eta ? `<div class="goal-eta">${eta}</div>` : ''}`;
+      }
+
+      return `
+        <div class="pot-card">
+          <div class="pot-name">${esc(pot.name || 'adsız')}</div>
+          <div class="pot-val">${esc(sym)}${v.toLocaleString('tr-TR',{minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+          ${goalHtml}
+        </div>`;
+    }).join('');
+
+    el.innerHTML = `<h2 class="sec-title">Bölmeler</h2><div class="pot-grid">${cards}</div>`;
+  }
+
+  /* ---------- etiket dagilimi (bu ay, girisler) ---------- */
+  function renderTagChart(){
+    const card = document.getElementById('tagCard');
+    const el = document.getElementById('tagChart');
+    const start = monthStartTs();
+
+    const byTag = {};
+    Object.values(entriesData).forEach(it => {
+      if(!it || it.deleted || it.type === 'withdraw') return;
+      if(!it.timestamp || it.timestamp < start) return;
+      const v = entryTRY(it);
+      if(v === null) return;
+      const t = it.tag || 'Etiketsiz';
+      byTag[t] = (byTag[t] || 0) + v;
+    });
+
+    const rows = Object.entries(byTag).sort((a,b) => b[1] - a[1]);
+    if(rows.length === 0){ card.style.display = 'none'; return; }
+    card.style.display = 'block';
+
+    const max = rows[0][1] || 1;
+    el.innerHTML = rows.map(([t, v], i) => `
+      <div class="tag-row">
+        <span class="tag-name">${esc(t)}</span>
+        <span class="tag-bar"><span style="width:${Math.max(2, v/max*100).toFixed(1)}%;background:${PALETTE[i % PALETTE.length]}"></span></span>
+        <span class="tag-val">₺${v.toLocaleString('tr-TR',{maximumFractionDigits:0})}</span>
+      </div>`).join('');
+  }
+
+  /* ---------- bu ay: islem mi, kur farki mi ----------
+     V_simdi - V_ayBasi =  (bu ayin net akisi, bugunku kurla)
+                         + (ay basi bakiyesinin kur degisiminden gelen farki)
+     Ay basi kuru icin, ay basindan onceki son kur damgali kaydi kullaniyoruz. */
+  function renderFxSplit(){
+    const box = document.getElementById('fxSplit');
+    if(!fxRates){ box.style.display = 'none'; return; }
+
+    const start = monthStartTs();
+    const balStart = {}, flow = {}, rateStart = {}, rateStartAt = {};
+
+    Object.values(entriesData).forEach(it => {
+      if(!it || it.deleted || !it.currency) return;
+      const amt = (it.type === 'withdraw' ? -1 : 1) * Number(it.amount||0);
+      const t = it.timestamp || 0;
+      if(t < start){
+        balStart[it.currency] = (balStart[it.currency] || 0) + amt;
+        if(it.rate > 0 && (rateStartAt[it.currency] === undefined || t > rateStartAt[it.currency])){
+          rateStart[it.currency] = it.rate;
+          rateStartAt[it.currency] = t;
+        }
+      } else {
+        flow[it.currency] = (flow[it.currency] || 0) + amt;
+      }
+    });
+
+    const codes = new Set([...Object.keys(balStart), ...Object.keys(flow)]);
+    if(codes.size === 0){ box.style.display = 'none'; return; }
+
+    let flowTRY = 0, fxTRY = 0, haveFx = false;
+    codes.forEach(c => {
+      const rNow = fxRates[fxCode(c)];
+      if(!rNow) return;
+      flowTRY += (flow[c] || 0) / rNow;
+      const rS = rateStart[c];
+      if(rS > 0 && balStart[c]){
+        const diff = (1/rNow) - (1/rS);
+        fxTRY += balStart[c] * diff;
+        if(Math.abs(diff) > 1e-9) haveFx = true;
+      }
+    });
+
+    const net = flowTRY + fxTRY;
+    const f = v => (v >= 0 ? '+' : '−') + '₺' + Math.abs(v).toLocaleString('tr-TR',{maximumFractionDigits:0});
+
+    box.style.display = 'block';
+    box.innerHTML = `
+      <h3>Bu ay</h3>
+      <div class="split-main">${f(net)}</div>
+      <div class="split-rows">
+        <div><span>işlemler</span><span>${f(flowTRY)}</span></div>
+        <div><span>kur farkı</span><span>${haveFx ? f(fxTRY) : '—'}</span></div>
+      </div>
+      ${haveFx ? '' : '<div class="chart-note">kur farkı için ay başından önce kur damgalı kayıt gerekiyor</div>'}
+    `;
+  }
+
+  function drawDonut(data){
+    const total = data.reduce((s,d) => s + d.value, 0);
+    if(total <= 0) return '<div class="chart-empty">Henüz veri yok.</div>';
+    const r = 70, cx = 90, cy = 90, strokeW = 22;
+    const circumference = 2 * Math.PI * r;
+    let offset = 0;
+    let circles = '';
+    data.forEach(d => {
+      const dash = (d.value / total) * circumference;
+      circles += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${d.color}" stroke-width="${strokeW}" stroke-dasharray="${dash.toFixed(2)} ${(circumference-dash).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"/>`;
+      offset += dash;
+    });
+    const legend = data.map(d => `<div class="item"><span class="swatch" style="background:${d.color}"></span>${d.label} · %${Math.round(d.value/total*100)}</div>`).join('');
+    return `<svg viewBox="0 0 180 180" style="width:160px;height:160px;display:block;margin:0 auto;">${circles}</svg><div class="donut-legend">${legend}</div>`;
+  }
+
+  function renderDonut(){
+    if(!fxRates){ donutEl.innerHTML = '<div class="chart-empty">Kur verisi yükleniyor…</div>'; return; }
+    const codes = Object.keys(lastTotals).filter(c => lastTotals[c] > 0);
+    const data = codes.map((c,i) => {
+      const conv = convertToTRY(c, lastTotals[c]);
+      return conv === null ? null : { label:c, value:conv, color:PALETTE[i % PALETTE.length] };
+    }).filter(Boolean);
+    donutEl.innerHTML = drawDonut(data);
+  }
+
+  function drawLine(pts, symbol){
+    const W = 280, H = 140, PAD = 10;
+    const ts = pts.map(p => p.t), vs = pts.map(p => p.v);
+    const minT = Math.min(...ts), maxT = Math.max(...ts);
+    const minV = Math.min(...vs, 0), maxV = Math.max(...vs, 0);
+    const spanT = (maxT - minT) || 1, spanV = (maxV - minV) || 1;
+    const x = t => PAD + ((t - minT) / spanT) * (W - 2*PAD);
+    const y = v => H - PAD - ((v - minV) / spanV) * (H - 2*PAD);
+    const path = pts.map((p,i) => (i===0?'M':'L') + x(p.t).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ');
+    const last = pts[pts.length - 1];
+    const zeroY = y(0);
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:140px;overflow:visible;">
+      <line x1="0" y1="${zeroY.toFixed(1)}" x2="${W}" y2="${zeroY.toFixed(1)}" stroke="rgba(245,237,227,0.12)" stroke-width="1"/>
+      <path d="${path}" fill="none" stroke="#E8C468" stroke-width="2"/>
+      <circle cx="${x(last.t).toFixed(1)}" cy="${y(last.v).toFixed(1)}" r="3" fill="#E8C468"/>
+    </svg>
+    <div style="display:flex;justify-content:space-between;margin-top:6px;font-family:ui-monospace,monospace;font-size:11px;color:rgba(245,237,227,0.4);">
+      <span>${symbol}${minV.toLocaleString('tr-TR',{maximumFractionDigits:0})}</span>
+      <span>${symbol}${maxV.toLocaleString('tr-TR',{maximumFractionDigits:0})}</span>
+    </div>`;
+  }
+
+  function getSeriesForChart(){
+    let items = Object.values(entriesData).filter(it => it && it.currency && !it.deleted).sort((a,b) => (a.timestamp||0) - (b.timestamp||0));
+    if(activeFilter !== 'all'){
+      items = items.filter(it => it.currency === activeFilter);
+      let running = 0;
+      const pts = items.map(it => { running += (it.type === 'withdraw' ? -1 : 1) * Number(it.amount||0); return { t: it.timestamp||0, v: running }; });
+      const cur = curByCode(activeFilter);
+      return { pts, symbol: (cur && cur.symbol) || activeFilter };
+    }
+    let running = 0;
+    let anyStamped = false;
+    const pts = items.map(it => {
+      const conv = entryTRY(it);
+      if(conv === null) return null;
+      if(it.rate) anyStamped = true;
+      running += (it.type === 'withdraw' ? -1 : 1) * conv;
+      return { t: it.timestamp||0, v: running };
+    }).filter(Boolean);
+    return { pts, symbol: '₺', stamped: anyStamped };
+  }
+
+  function renderLineChart(){
+    const series = getSeriesForChart();
+    if(!series || series.pts.length < 2){
+      lineEl.innerHTML = '<div class="chart-empty">Grafik için yeterli veri yok.</div>';
+      return;
+    }
+    let html = drawLine(series.pts, series.symbol);
+    if(activeFilter === 'all'){
+      html += '<div class="chart-note">' +
+        (series.stamped ? 'işlem anındaki kurla' : 'bugünkü kurla — eski kayıtlarda kur damgası yok') +
+        '</div>';
+    }
+    lineEl.innerHTML = html;
+  }
+
+  function renderMonthlySummary(){
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const netByCode = {};
+    Object.values(entriesData).forEach(it => {
+      if(!it || it.deleted || !it.currency || !it.timestamp || it.timestamp < monthStart) return;
+      const signed = (it.type === 'withdraw' ? -1 : 1) * Number(it.amount||0);
+      netByCode[it.currency] = (netByCode[it.currency] || 0) + signed;
+    });
+    const codes = Object.keys(netByCode);
+    if(codes.length === 0){ summaryEl.innerHTML = '<span>Bu ay henüz işlem yok.</span>'; return; }
+    summaryEl.innerHTML = codes.sort().map(c => {
+      const cur = curByCode(c);
+      const sym = (cur && cur.symbol) || c;
+      const v = netByCode[c];
+      const sign = v >= 0 ? '+' : '−';
+      return `<span>Bu ay ${c}: <b>${sign}${sym}${Math.abs(v).toLocaleString('tr-TR',{minimumFractionDigits:2, maximumFractionDigits:2})}</b></span>`;
+    }).join('');
+  }
+
+  function renderFilters(){
+    const codes = [...new Set(Object.values(entriesData).filter(e => e && !e.deleted).map(e => e.currency).filter(Boolean))].sort();
+    const existingBtns = [...filterRow.querySelectorAll('.chip')].map(b => b.dataset.filter);
+    const wanted = ['all', ...codes];
+    if(existingBtns.join(',') === wanted.join(',')) return;
+
+    filterRow.innerHTML = '';
+    wanted.forEach(code => {
+      const btn = document.createElement('button');
+      btn.className = 'chip' + (code === activeFilter ? ' on' : '');
+      btn.dataset.filter = code;
+      btn.textContent = code === 'all' ? 'Tümü' : code;
+      filterRow.appendChild(btn);
+    });
+  }
+
+  filterRow.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if(!btn) return;
+    activeFilter = btn.dataset.filter;
+    visibleCount = PAGE_SIZE;
+    filterRow.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === btn));
+    renderHistory(true);
+    renderLineChart();
+  });
+
+  loadMoreBtn.addEventListener('click', () => {
+    visibleCount += PAGE_SIZE;
+    renderHistory(true);
+  });
+
+  function renderHistory(skipFilterRebuild){
+    if(!skipFilterRebuild) renderFilters();
+
+    let items = Object.entries(entriesData).filter(([,it]) => it && !it.deleted).sort((a,b) => (b[1].timestamp||0) - (a[1].timestamp||0));
+    if(activeFilter !== 'all') items = items.filter(([,it]) => it.currency === activeFilter);
+    if(searchTerm){
+      items = items.filter(([,it]) => {
+        const pot = it.pot && potsData[it.pot] ? potsData[it.pot].name : '';
+        return ((it.note || '') + ' ' + (it.tag || '') + ' ' + pot).toLowerCase().includes(searchTerm);
+      });
+    }
+
+    histCount.textContent = items.length + (items.length === 1 ? ' kayıt' : ' kayıt');
+
+    if(items.length === 0){
+      entriesEl.innerHTML = '<p class="empty">Bu filtreyle eşleşen kayıt yok.</p>';
+      loadMoreBtn.style.display = 'none';
+      return;
+    }
+
+    const shown = items.slice(0, visibleCount);
+    entriesEl.innerHTML = '';
+    shown.forEach(([key, item]) => {
+      const cur = curByCode(item.currency);
+      const isWithdraw = item.type === 'withdraw';
+      const sign = isWithdraw ? '−' : '+';
+      const sym = (cur && cur.symbol) || item.currency;
+      const time = item.timestamp ? new Date(item.timestamp).toLocaleString('tr-TR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+
+      const pot = item.pot ? potsData[item.pot] : null;
+      const sub = [
+        item.note ? `<span class="note-txt">${esc(item.note)}</span>` : '',
+        time,
+        item.addedBy ? esc(item.addedBy) : ''
+      ].filter(Boolean).join(' · ');
+
+      const div = document.createElement('div');
+      div.className = 'entry';
+      div.innerHTML = `
+        <div class="cur-badge">${badgeHtml(cur, item.currency)}</div>
+        <div class="entry-main">
+          <div class="entry-top">
+            <span class="amt ${isWithdraw ? 'wd' : 'dep'}">${sign}${esc(sym)}${Number(item.amount).toLocaleString('tr-TR',{minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+            ${item.tag ? `<span class="tag-chip">${esc(item.tag)}</span>` : ''}
+            ${pot ? `<span class="tag-chip pot">${esc(pot.name)}</span>` : ''}
+          </div>
+          <div class="entry-sub">${sub}</div>
+        </div>
+      `;
+      entriesEl.appendChild(div);
+    });
+
+    loadMoreBtn.style.display = items.length > shown.length ? 'block' : 'none';
+  }
+
+  /* ---------------- service worker ---------------- */
+  if('serviceWorker' in navigator && location.protocol === 'https:'){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>

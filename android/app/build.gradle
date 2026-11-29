@@ -1,0 +1,57 @@
+plugins { id 'com.android.application' }
+
+/* Sayfa APK'ya gömülür: uygulama, site yayında olmasa da kendi kopyasından açılır (bkz. Ana.ver). */
+def SITE = ['kumbara.html', 'kumbara-bank.html', 'icon-192.png', 'icon-512.png', 'manifest.json']
+def hedef = file('build/site'); hedef.mkdirs()
+SITE.each { ad -> def f = new File(hedef, ad); f.parentFile.mkdirs(); f.bytes = file("../../${ad}").bytes }
+
+def NO = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+
+android {
+    namespace 'com.azat.kumbara'
+    compileSdk 35
+    defaultConfig {
+        minSdk 24
+        targetSdk 34
+        versionCode NO
+        versionName '1.0.' + NO
+    }
+
+    /* İki ayrı uygulama, tek kod tabanı (kullanıcı 2026-11-30: "Ayrı ayrı apk yap").
+       kasa → Kumbara (bakiye görünümü), bank → Kumbara Bank (işlem ekleme / yönetim). */
+    flavorDimensions = ['tur']
+    productFlavors {
+        kasa {
+            dimension 'tur'
+            applicationId 'com.azat.kumbara'
+            resValue 'string', 'app_name', 'Kumbara'
+            buildConfigField 'String', 'SAYFA', '"kumbara.html"'
+        }
+        bank {
+            dimension 'tur'
+            applicationId 'com.azat.kumbarabank'
+            resValue 'string', 'app_name', 'Kumbara Bank'
+            buildConfigField 'String', 'SAYFA', '"kumbara-bank.html"'
+        }
+    }
+
+    signingConfigs {
+        imza {
+            /* İmza anahtarı depoda AÇIK durmaz (depo herkese açık). GitHub Actions, depodaki şifreli
+               android/imza.jks.enc dosyasını IMZA_PAROLASI gizli değeriyle çözüp geçici bir dosyaya yazar;
+               yol ve parola buraya ortam değişkeniyle gelir. Parola hiçbir dosyada yoktur. */
+            def dosya = System.getenv('IMZA_DOSYA'), parola = System.getenv('IMZA_PAROLA')
+            if (dosya && parola) {
+                storeFile file(dosya)
+                storePassword parola
+                keyAlias 'imza'
+                keyPassword parola
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.imza } }
+    buildFeatures { buildConfig true }
+    sourceSets { main.assets.srcDirs = ['build/site'] }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

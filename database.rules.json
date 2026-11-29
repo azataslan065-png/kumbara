@@ -2,54 +2,267 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "kumbara": {
       ".read": true,
-
-      "//": "AŞAĞIDAKİ UID'LERİ DEĞİŞTİR. Firebase Console > Authentication > Users > User UID sütunu.",
-      "//2": "Tek kişiysen ikinci koşulu sil. Yazma izni buradan tüm alt düğümlere iner.",
       ".write": "auth != null && (auth.uid === 'BURAYA_UID_YAZ' || auth.uid === 'IKINCI_UID_VARSA')",
-
       "currencies": {
         "$cur": {
-          "code": { ".validate": "newData.isString() && newData.val().length <= 6" },
-          "symbol": { ".validate": "newData.isString() && newData.val().length <= 4" },
-          "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "goal": { ".validate": "newData.isNumber() || !newData.exists()" },
-          "logo": { ".validate": "newData.isString() && newData.val().length <= 300000" },
-          "createdAt": { ".validate": "newData.isNumber()" },
-          "$other": { ".validate": false }
+          "code": {
+            ".validate": "newData.isString() && newData.val().length <= 6"
+          },
+          "symbol": {
+            ".validate": "newData.isString() && newData.val().length <= 4"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "goal": {
+            ".validate": "newData.isNumber() || !newData.exists()"
+          },
+          "logo": {
+            ".validate": "newData.isString() && newData.val().length <= 300000"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       },
-
       "entries": {
-        ".indexOn": ["timestamp"],
+        ".indexOn": [
+          "timestamp"
+        ],
         "$entry": {
           ".validate": "!newData.exists() || newData.hasChildren(['currency','amount','type'])",
-          "currency": { ".validate": "newData.isString() && newData.val().length <= 6" },
-          "amount": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-          "type": { ".validate": "newData.val() === 'deposit' || newData.val() === 'withdraw'" },
-          "note": { ".validate": "newData.isString() && newData.val().length <= 200" },
-          "addedBy": { ".validate": "newData.isString() && newData.val().length <= 120" },
-          "timestamp": { ".validate": "newData.isNumber()" },
-          "rate": { ".validate": "newData.isNumber() && newData.val() > 0" },
-          "rateAt": { ".validate": "newData.isNumber()" },
-          "deleted": { ".validate": "newData.isBoolean() || !newData.exists()" },
-          "deletedAt": { ".validate": "newData.isNumber() || !newData.exists()" },
-          "$other": { ".validate": false }
+          "currency": {
+            ".validate": "newData.isString() && newData.val().length <= 6"
+          },
+          "amount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "type": {
+            ".validate": "newData.val() === 'deposit' || newData.val() === 'withdraw'"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "addedBy": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber()"
+          },
+          "tag": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "pot": {
+            ".validate": "newData.isString() && newData.val().length <= 64"
+          },
+          "rate": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "rateAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "deleted": {
+            ".validate": "newData.isBoolean() || !newData.exists()"
+          },
+          "deletedAt": {
+            ".validate": "newData.isNumber() || !newData.exists()"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       },
-
       "recurring": {
         "$rec": {
-          "currency": { ".validate": "newData.isString() && newData.val().length <= 6" },
-          "amount": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-          "type": { ".validate": "newData.val() === 'deposit' || newData.val() === 'withdraw'" },
-          "frequency": { ".validate": "newData.val() === 'weekly' || newData.val() === 'monthly'" },
-          "note": { ".validate": "newData.isString() && newData.val().length <= 200" },
-          "lastAppliedPeriod": { ".validate": "newData.isString() && newData.val().length <= 20" },
-          "createdAt": { ".validate": "newData.isNumber()" },
-          "$other": { ".validate": false }
+          "currency": {
+            ".validate": "newData.isString() && newData.val().length <= 6"
+          },
+          "amount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "type": {
+            ".validate": "newData.val() === 'deposit' || newData.val() === 'withdraw'"
+          },
+          "frequency": {
+            ".validate": "newData.val() === 'weekly' || newData.val() === 'monthly'"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "lastAppliedPeriod": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "pots": {
+        "$pot": {
+          ".validate": "!newData.exists() || newData.hasChildren(['name','currency'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "currency": {
+            ".validate": "newData.isString() && newData.val().length <= 6"
+          },
+          "goal": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "settings": {
+        "totalGoalTRY": {
+          ".validate": "newData.isNumber() && newData.val() > 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "kumbara_test": {
+      ".read": true,
+      ".write": "auth != null && (auth.uid === 'BURAYA_UID_YAZ' || auth.uid === 'IKINCI_UID_VARSA')",
+      "currencies": {
+        "$cur": {
+          "code": {
+            ".validate": "newData.isString() && newData.val().length <= 6"
+          },
+          "symbol": {
+            ".validate": "newData.isString() && newData.val().length <= 4"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "goal": {
+            ".validate": "newData.isNumber() || !newData.exists()"
+          },
+          "logo": {
+            ".validate": "newData.isString() && newData.val().length <= 300000"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "entries": {
+        ".indexOn": [
+          "timestamp"
+        ],
+        "$entry": {
+          ".validate": "!newData.exists() || newData.hasChildren(['currency','amount','type'])",
+          "currency": {
+            ".validate": "newData.isString() && newData.val().length <= 6"
+          },
+          "amount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "type": {
+            ".validate": "newData.val() === 'deposit' || newData.val() === 'withdraw'"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "addedBy": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber()"
+          },
+          "tag": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "pot": {
+            ".validate": "newData.isString() && newData.val().length <= 64"
+          },
+          "rate": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "rateAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "deleted": {
+            ".validate": "newData.isBoolean() || !newData.exists()"
+          },
+          "deletedAt": {
+            ".validate": "newData.isNumber() || !newData.exists()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "recurring": {
+        "$rec": {
+          "currency": {
+            ".validate": "newData.isString() && newData.val().length <= 6"
+          },
+          "amount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "type": {
+            ".validate": "newData.val() === 'deposit' || newData.val() === 'withdraw'"
+          },
+          "frequency": {
+            ".validate": "newData.val() === 'weekly' || newData.val() === 'monthly'"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "lastAppliedPeriod": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "pots": {
+        "$pot": {
+          ".validate": "!newData.exists() || newData.hasChildren(['name','currency'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "currency": {
+            ".validate": "newData.isString() && newData.val().length <= 6"
+          },
+          "goal": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "settings": {
+        "totalGoalTRY": {
+          ".validate": "newData.isNumber() && newData.val() > 0"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }
