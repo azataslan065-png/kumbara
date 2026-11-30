@@ -357,29 +357,36 @@
 <div class="proto-warn" id="protoWarn" style="display:none;"></div>
 
 <div id="loginScreen">
-  <p class="eyebrow">KUMBARA / admin</p>
-  <h1>Giriş <em>yap.</em></h1>
-  <p class="sub">Kasayı yönetmek için giriş yapmalısın.</p>
+  <p class="eyebrow">KUMBARA / bank</p>
+  <h1>Kumbaran <em>hazır.</em></h1>
+  <p class="sub">Birikimlerin yalnızca sende; kimse göremez.</p>
   <div class="panel">
-    <div class="row">
-      <label for="loginEmail">E-posta</label>
-      <input type="text" id="loginEmail" placeholder="ornek@eposta.com" />
+    <div class="actions" id="girisDokun">
+      <button class="btn btn-primary btn-block" id="loginBtn">Dokun, başla</button>
     </div>
-    <div class="row">
-      <label for="loginPass">Şifre</label>
-      <input type="password" id="loginPass" placeholder="••••••••" />
-    </div>
-    <div class="actions">
-      <button class="btn btn-primary btn-block" id="loginBtn">Giriş yap</button>
+    <div class="row" id="yedekSatir" style="display:none;margin-top:14px">
+      <label for="yedekKod">Yedek kodu</label>
+      <input type="text" id="yedekKod" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" maxlength="14" />
+      <div class="actions"><button class="btn btn-ghost btn-block" id="yedekAc">Kumbaramı aç</button></div>
     </div>
     <p class="status" id="loginStatus"></p>
+  </div>
+  <p style="text-align:center;margin-top:14px"><button class="btn btn-ghost btn-sm" id="yedekGoster">Yedek kodum var</button></p>
+</div>
+<div id="kodPerde" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">
+  <div class="panel" style="max-width:360px;width:100%;text-align:center">
+    <p class="eyebrow">YEDEK KODUN</p>
+    <p id="kodYazi" style="font:700 26px/1.3 ui-monospace,Menlo,monospace;letter-spacing:2px;margin:10px 0 12px;user-select:all"></p>
+    <p class="sub" style="margin:0 0 14px">Bu kodu bir yere yaz. Telefonun değişirse kumbarana yalnızca bu kodla dönebilirsin; kod sende olmadan kimse (yönetici dahil) kumbarana erişemez.</p>
+    <div class="actions"><button class="btn btn-primary btn-block" id="kodTamam">Yazdım</button></div>
   </div>
 </div>
 
 <div class="sheet" id="adminApp" style="display:none;">
   <div class="who-bar">
     <span id="whoEmail"></span>
-    <button class="btn btn-ghost btn-sm" id="logoutBtn">Çıkış yap</button>
+    <button class="btn btn-ghost btn-sm" id="baglaBtn">Kumbara'yı bağla</button>
+    <button class="btn btn-ghost btn-sm" id="logoutBtn">Yedek kodum</button>
   </div>
   <p class="eyebrow">KUMBARA / admin</p>
   <h1>Kasayı <em>yönet.</em></h1>
@@ -601,7 +608,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="kasa.js?v=1"></script>
 <script>
   const firebaseConfig = {
     apiKey: "AIzaSyCV9fRLZ30pTDats1DZs8_xz4droboUfro",
@@ -614,7 +621,7 @@
   };
 
   firebase.initializeApp(firebaseConfig);
-  const db = firebase.database();
+  const db = KASA.db();   // kişisel ve şifreli kasa (bkz. kasa.js) - eski ortak defter kullanılmaz
   const currenciesRef = db.ref('kumbara_test/currencies');
   const entriesRef = db.ref('kumbara_test/entries');
 
@@ -625,8 +632,7 @@
     { code:'GBP', name:'İngiliz Sterlini', symbol:'£' },
   ];
 
-  // varsayilanlari yalnizca giris yapildiktan sonra olustur
-  // (kurallar auth istedigi icin giris oncesi yazma reddedilir)
+  // varsayilanlari yalnizca kasa acildiktan sonra olustur
   let seeded = false;
   function seedCurrencies(){
     if(seeded) return;
@@ -713,40 +719,64 @@
   const currencySelect = document.getElementById('currency');
   const curList = document.getElementById('curList');
 
-  /* ---------------- auth ---------------- */
+  /* ---------------- giriş: ekrana dokun (hesap ve şifre yok) ----------------
+     Kişinin kasası telefonda üretilen yedek kodundan türetilir ve şifreli saklanır (kasa.js). */
   const loginScreen = document.getElementById('loginScreen');
   const adminApp = document.getElementById('adminApp');
-  const loginEmail = document.getElementById('loginEmail');
-  const loginPass = document.getElementById('loginPass');
   const loginBtn = document.getElementById('loginBtn');
   const loginStatus = document.getElementById('loginStatus');
   const whoEmail = document.getElementById('whoEmail');
   const logoutBtn = document.getElementById('logoutBtn');
+  const kodPerde = document.getElementById('kodPerde');
 
-  firebase.auth().onAuthStateChanged(user => {
-    if(user){
-      loginScreen.style.display = 'none';
-      adminApp.style.display = 'block';
-      whoEmail.textContent = user.email || user.uid;
-      seedCurrencies();
-      resetDateField();
-    } else {
-      loginScreen.style.display = 'block';
-      adminApp.style.display = 'none';
+  function kasaAcildi(){
+    loginScreen.style.display = 'none';
+    adminApp.style.display = 'block';
+    whoEmail.textContent = 'Kumbaram';
+    seedCurrencies();
+    resetDateField();
+    if(/#eskiTasi/.test(location.hash) && confirm('Eski ortak defterdeki kayıtlar bu kumbaraya aktarılsın mı?')){
+      KASA.eskiAktar().then(n => alert(n + ' kayıt aktarıldı.'), e => alert('Aktarılamadı: ' + e.message));
+      history.replaceState(null, '', location.pathname);
     }
+  }
+  function kodGoster(){ document.getElementById('kodYazi').textContent = KASA.kod() || ''; kodPerde.style.display = 'flex'; }
+  document.getElementById('kodTamam').addEventListener('click', () => { kodPerde.style.display = 'none'; });
+  logoutBtn.addEventListener('click', kodGoster);
+  document.getElementById('baglaBtn').addEventListener('click', () => {
+    const a = KASA.baglantiAdresi(); if(!a) return;
+    location.href = a;   // Kumbara uygulaması açılır ve bu kumbaraya bağlanır
+    setTimeout(() => { if(!document.hidden) alert("Kumbara uygulaması açılmadıysa Kumbara'da \"Yedek kodum var\"a dokunup şu kodu gir:\n\n" + KASA.kod()); }, 1500);
   });
+  document.getElementById('yedekGoster').addEventListener('click', () => {
+    const r = document.getElementById('yedekSatir'); r.style.display = r.style.display === 'none' ? 'block' : 'none';
+  });
+  function acHata(err){
+    loginBtn.disabled = false; document.getElementById('yedekAc').disabled = false;
+    const m = String(err && err.message || err);
+    showStatus(loginStatus, m === 'kasa-yok' ? 'Bu yedek koduyla bir kumbara bulunamadı.' : m === 'kod-gecersiz' ? 'Yedek kodu 12 harf/rakam olmalı.' : 'Açılamadı, internetini kontrol et.', true);
+  }
+  loginBtn.addEventListener('click', () => {
+    loginBtn.disabled = true; showStatus(loginStatus, 'Kumbaran hazırlanıyor…', false);
+    KASA.olustur().then(() => { loginStatus.textContent = ''; kasaAcildi(); kodGoster(); }, acHata);
+  });
+  document.getElementById('yedekAc').addEventListener('click', () => {
+    document.getElementById('yedekAc').disabled = true; showStatus(loginStatus, 'Açılıyor…', false);
+    KASA.baglan(document.getElementById('yedekKod').value).then(() => { loginStatus.textContent = ''; kasaAcildi(); }, acHata);
+  });
+  // daha önce açıldıysa doğrudan aç
+  if(KASA.durum() === 'aciliyor'){
+    loginScreen.style.display = 'none';
+    KASA.otomatik().then(kasaAcildi, err => { loginScreen.style.display = 'block'; acHata(err); });
+  } else { loginScreen.style.display = 'block'; adminApp.style.display = 'none'; }
 
-  // http(s) disinda acildiysa Firebase Auth calismaz: sebebi acikca goster
+  // https dışında (dosyadan) açıldıysa şifreleme çalışmaz
   (function checkProtocol(){
-    const ok = location.protocol === 'https:' || location.protocol === 'http:';
-    if(ok) return;
+    if(window.isSecureContext && window.crypto && crypto.subtle) return;
     const w = document.getElementById('protoWarn');
     w.style.display = 'block';
-    w.innerHTML = '<b>Bu sayfa dosyadan açıldı (' + location.protocol + ')</b><br>' +
-      'Firebase girişi yalnızca http(s) adreslerinde çalışır. Sayfayı GitHub Pages adresinden aç, ' +
-      'yoksa giriş düğmesi yanıt vermez.';
+    w.innerHTML = '<b>Bu sayfa güvenli adresten açılmadı</b><br>Kumbara yalnızca GitHub Pages adresinden (https) çalışır.';
     loginBtn.disabled = true;
-    loginBtn.textContent = 'Giriş kullanılamıyor';
   })();
 
   /* ---------------- tarih alani ---------------- */
@@ -775,25 +805,7 @@
   entryDate.addEventListener('change', updateDateHint);
   entryDate.addEventListener('input', updateDateHint);
 
-  loginBtn.addEventListener('click', () => {
-    const email = loginEmail.value.trim();
-    const pass = loginPass.value;
-    if(!email || !pass){ showStatus(loginStatus, 'E-posta ve şifre gerekli.', true); return; }
-    loginBtn.disabled = true;
-    firebase.auth().signInWithEmailAndPassword(email, pass)
-      .then(() => { loginStatus.textContent = ''; })
-      .catch(err => showStatus(loginStatus, 'Giriş başarısız: ' + err.message, true))
-      .finally(() => { loginBtn.disabled = false; });
-  });
-
-  loginPass.addEventListener('keydown', e => { if(e.key === 'Enter') loginBtn.click(); });
-
-  logoutBtn.addEventListener('click', () => firebase.auth().signOut());
-
-  function currentUserEmail(){
-    const u = firebase.auth().currentUser;
-    return u ? (u.email || u.uid) : null;
-  }
+  function currentUserEmail(){ return 'Ben'; }
 
   function showStatus(el, msg, isErr){
     el.textContent = msg;

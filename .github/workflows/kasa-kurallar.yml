@@ -1,0 +1,27 @@
+# Kumbara: kişisel şifreli kasa kurallarını yayınlar (bkz. .github/scripts/kasa-kurallar.js). Gizli değer: KUMBARA_SA
+# (Firebase konsolu > kumbara-4919d > Proje ayarları > Hizmet hesapları > Yeni özel anahtar oluştur → dosyanın tamamı).
+name: Kasa kurallari
+on:
+  workflow_dispatch:
+    inputs:
+      eski_kapat:
+        description: "Yalnizca kok gecisinde: evet yazilirsa eski ortak defter okumaya kapatilir"
+        default: "hayir"
+  push:
+    branches: [main]
+    paths: [database.rules.json, .github/scripts/kasa-kurallar.js, .github/workflows/kasa-kurallar.yml]
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Kurallari yayinla
+        env:
+          SA: ${{ secrets.KUMBARA_SA }}
+          ESKI_KAPAT: ${{ inputs.eski_kapat || 'hayir' }}
+        run: |
+          if [ -z "$SA" ]; then echo "::error::KUMBARA_SA gizli degeri yok"; exit 1; fi
+          cd "$RUNNER_TEMP" && npm i --silent firebase-admin@12 >/dev/null 2>&1 && cd "$GITHUB_WORKSPACE"
+          NODE_PATH="$RUNNER_TEMP/node_modules" node .github/scripts/kasa-kurallar.js

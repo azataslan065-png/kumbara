@@ -265,6 +265,50 @@
           ".validate": false
         }
       }
+    },
+    "kasalar": {
+      "$id": {
+        ".read": "$id.matches(/^[0-9a-f]{32}$/)",
+        ".write": "$id.matches(/^[0-9a-f]{32}$/) && newData.exists()",
+        ".validate": "newData.hasChildren(['ozet','iv','ct']) && newData.child('ozet').isString() && newData.child('ozet').val().length === 32 && (!data.exists() || newData.child('ozet').val() === data.child('ozet').val())",
+        "ozet": {
+          ".validate": "newData.isString()"
+        },
+        "iv": {
+          ".validate": "newData.isString() && newData.val().length <= 32"
+        },
+        "ct": {
+          ".validate": "newData.isString() && newData.val().length <= 9000000"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "$diger": {
+          ".validate": false
+        }
+      }
+    },
+    "kasalar_test": {
+      "$id": {
+        ".read": "$id.matches(/^[0-9a-f]{32}$/)",
+        ".write": "$id.matches(/^[0-9a-f]{32}$/) && newData.exists()",
+        ".validate": "newData.hasChildren(['ozet','iv','ct']) && newData.child('ozet').isString() && newData.child('ozet').val().length === 32 && (!data.exists() || newData.child('ozet').val() === data.child('ozet').val())",
+        "ozet": {
+          ".validate": "newData.isString()"
+        },
+        "iv": {
+          ".validate": "newData.isString() && newData.val().length <= 32"
+        },
+        "ct": {
+          ".validate": "newData.isString() && newData.val().length <= 9000000"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "$diger": {
+          ".validate": false
+        }
+      }
     }
   }
 }
