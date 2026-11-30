@@ -60,9 +60,22 @@ public class Ana extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return ver(r); }
         });
-        w.loadUrl(ADRES);
+        w.loadUrl(acilis(getIntent()));
         Magaza.denetle(this);   // güncelleme varsa Uygulama Merkezi'ne yönlendirir (bkz. Magaza)
     }
+
+    /* Bank'tan gelen bağlantı: kumbarabagla://bagla?kod=XXXX → sayfa #bagla=XXXX ile açılır ve o kumbaraya bağlanır (bkz. kasa.js). */
+    private String acilis(Intent i) {
+        try {
+            Uri d = i == null ? null : i.getData();
+            if (d != null && "kumbarabagla".equals(d.getScheme())) {
+                String kod = d.getQueryParameter("kod");
+                if (kod != null && kod.matches("[0-9A-Za-z-]{12,14}")) return ADRES + "#bagla=" + kod;
+            }
+        } catch (Exception ignored) { }
+        return ADRES;
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String a = acilis(i); if (!a.equals(ADRES)) w.loadUrl(a); }
 
     /* Sayfanın kendisi ve görselleri APK içinden verilir; Firebase ve kur servisi ağdan gelir. */
     private WebResourceResponse ver(WebResourceRequest r) {

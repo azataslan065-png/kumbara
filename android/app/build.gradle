@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 
 /* Sayfa APK'ya gömülür: uygulama, site yayında olmasa da kendi kopyasından açılır (bkz. Ana.ver). */
-def SITE = ['kumbara.html', 'kumbara-bank.html', 'icon-192.png', 'icon-512.png', 'manifest.json']
+def SITE = ['kumbara.html', 'kumbara-bank.html', 'kasa.js', 'icon-192.png', 'icon-512.png', 'manifest.json']
 def hedef = file('build/site'); hedef.mkdirs()
 SITE.each { ad -> def f = new File(hedef, ad); f.parentFile.mkdirs(); f.bytes = file("../../${ad}").bytes }
 
@@ -26,12 +26,14 @@ android {
             applicationId 'com.azat.kumbara'
             resValue 'string', 'app_name', 'Kumbara'
             buildConfigField 'String', 'SAYFA', '"kumbara.html"'
+            manifestPlaceholders = [baglaSema: 'kumbarabagla']   // Bank'tan "Kumbara'yı bağla" bu uygulamayı açar
         }
         bank {
             dimension 'tur'
             applicationId 'com.azat.kumbarabank'
             resValue 'string', 'app_name', 'Kumbara Bank'
             buildConfigField 'String', 'SAYFA', '"kumbara-bank.html"'
+            manifestPlaceholders = [baglaSema: 'kumbarabank-kullanilmaz']
         }
     }
 

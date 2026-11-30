@@ -12,6 +12,8 @@
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
         android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <!-- Kumbara Bank'taki "Kumbara'yı bağla": kumbarabagla://bagla?kod=… (yalnızca Kumbara uygulamasında, bkz. build.gradle) -->
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="${baglaSema}"/></intent-filter>
     </activity>
   </application>
 </manifest>
