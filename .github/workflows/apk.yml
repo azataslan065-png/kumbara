@@ -2,11 +2,13 @@
 #   Kumbara.apk       (com.azat.kumbara)     → kumbara.html      — bakiye görünümü
 #   Kumbara-Bank.apk  (com.azat.kumbarabank) → kumbara-bank.html — işlem ekleme / yönetim
 #
-# (2026-11-30) Şimdilik YALNIZCA elle çalıştırılır: kök sürüm onaylanmadan APK yayına çıkmasın.
-# Onaydan sonra buraya push tetikleyicisi eklenir:
-#   push: { branches: [main], paths: [android/**, .github/workflows/apk.yml, kumbara.html, kumbara-bank.html, icon-192.png, icon-512.png, manifest.json] }
+# (2026-11-30) Kök onaylandı: kabuk ya da kök sayfalar değişince derlenir, elle de çalıştırılabilir.
+# GitHub'a APK çıkması kullanıcıya güncelleme göstermez — yayın Uygulama Merkezi'nden "Güncelle" ile yapılır.
 name: APK
 on:
+  push:
+    branches: [main]
+    paths: [android/**, .github/workflows/apk.yml, kumbara.html, kumbara-bank.html, icon-192.png, icon-512.png, manifest.json]
   workflow_dispatch:
     inputs:
       yeni_anahtar:
