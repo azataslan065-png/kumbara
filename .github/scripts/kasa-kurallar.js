@@ -3,8 +3,21 @@
 // ESKI_KAPAT=evet ise eski ortak defter (kumbara, kumbara_test) okumaya kapatılır — yalnızca kök geçişinde kullanılır.
 const admin = require('firebase-admin');
 const fs = require('fs');
+// Gizli değer yapıştırılırken özel anahtardaki \n'ler gerçek satır sonuna dönüşmüş olabilir: onararak oku
+function anahtar(){
+  let t = process.env.SA || '';
+  try{ return JSON.parse(t); }catch(e){}
+  const govde = (t.match(/-----BEGIN PRIVATE KEY-----([\s\S]*?)-----END PRIVATE KEY-----/) || [])[1];
+  let duz = t.replace(/\r\n|\r|\n/g, '');
+  if(govde != null){
+    const b64 = govde.replace(/\\n/g, '').replace(/[^A-Za-z0-9+\/=]/g, '');
+    const pem = '-----BEGIN PRIVATE KEY-----\\n' + b64.match(/.{1,64}/g).join('\\n') + '\\n-----END PRIVATE KEY-----\\n';
+    duz = duz.replace(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----(\\n)*/, pem);
+  }
+  return JSON.parse(duz);
+}
 (async () => {
-  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.SA)), databaseURL: 'https://kumbara-4919d-default-rtdb.europe-west1.firebasedatabase.app' });
+  admin.initializeApp({ credential: admin.credential.cert(anahtar()), databaseURL: 'https://kumbara-4919d-default-rtdb.europe-west1.firebasedatabase.app' });
   const db = admin.database();
   const yayinda = await db.getRulesJSON();
   const depo = JSON.parse(fs.readFileSync('database.rules.json', 'utf8'));
