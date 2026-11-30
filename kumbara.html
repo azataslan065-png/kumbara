@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, minimum-scale=1, user-scalable=no" />
 <title>Kumbara</title>
 <link rel="manifest" href="./manifest.json" />
 <meta name="theme-color" content="#0F3B3A" />
@@ -199,6 +199,18 @@
 </style>
 </head>
 <body>
+
+<div id="kasaKapi" style="display:none;position:fixed;inset:0;z-index:40;background:#0F3B3A;color:#F5EDE3;align-items:center;justify-content:center;padding:24px;font-family:Georgia,serif;text-align:center">
+  <div style="max-width:340px;width:100%">
+    <p class="eyebrow" style="justify-content:center">KUMBARA</p>
+    <h1 style="margin:6px 0 10px">Kumbaranı <em>bağla.</em></h1>
+    <p id="kapiYazi" style="opacity:.75;font-size:15px;line-height:1.5;margin:0 0 18px">Kumbara Bank'ta "Kumbara'yı bağla"ya dokun.</p>
+    <input id="kapiKod" placeholder="Yedek kodu: XXXX-XXXX-XXXX" maxlength="14" autocomplete="off" autocapitalize="characters" style="width:100%;box-sizing:border-box;padding:13px 14px;border-radius:6px;border:1px solid rgba(245,237,227,.25);background:rgba(0,0,0,.25);color:#F5EDE3;font:600 17px ui-monospace,Menlo,monospace;text-align:center;letter-spacing:1px">
+    <button id="kapiAc" style="width:100%;margin-top:10px;padding:13px;border:0;border-radius:6px;background:#D4A537;color:#0F3B3A;font:700 16px Georgia,serif;cursor:pointer">Bağla</button>
+    <p id="kapiDurum" style="min-height:20px;margin:12px 0 0;font-size:14px;color:#f3b0a0"></p>
+  </div>
+</div>
+
 <div class="wrap">
   <p class="eyebrow"><span class="dot"></span> KUMBARA / canlı</p>
   <h1>Şu anda <em>ne kadar</em> var?</h1>
@@ -252,6 +264,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="kasa.js?v=1"></script>
 <script>
   const firebaseConfig = {
     apiKey: "AIzaSyCV9fRLZ30pTDats1DZs8_xz4droboUfro",
@@ -264,7 +277,21 @@
   };
 
   firebase.initializeApp(firebaseConfig);
-  const db = firebase.database();
+  const db = KASA.db();   // kişisel ve şifreli kasa (bkz. kasa.js): yalnızca bağlı telefon okuyabilir
+
+  /* Giriş: Bank'tan bağlanınca (uygulama #bagla=KOD ile açar) ya da yedek koduyla bir kez; sonra doğrudan açılır. */
+  (function kapi(){
+    const kapi = document.getElementById('kasaKapi'), durumEl = document.getElementById('kapiDurum'), btn = document.getElementById('kapiAc');
+    const hata = e => { btn.disabled = false; const m = String(e && e.message || e);
+      durumEl.textContent = m === 'kasa-yok' ? 'Bu kodla bir kumbara bulunamadı.' : m === 'kod-gecersiz' ? 'Yedek kodu 12 harf/rakam olmalı.' : 'Bağlanılamadı, internetini kontrol et.'; kapi.style.display = 'flex'; };
+    const ac = kod => { btn.disabled = true; durumEl.textContent = ''; return KASA.baglan(kod).then(() => { kapi.style.display = 'none'; }, hata); };
+    btn.addEventListener('click', () => ac(document.getElementById('kapiKod').value));
+    const hashBak = () => { const m = location.hash.match(/bagla=([0-9A-Za-z-]+)/); if(!m) return false;
+      history.replaceState(null, '', location.pathname); ac(decodeURIComponent(m[1])); return true; };
+    window.addEventListener('hashchange', hashBak);   // uygulama açıkken Bank'tan yeniden bağlanınca
+    if(hashBak()) return;
+    if(KASA.durum() === 'aciliyor') KASA.otomatik().then(null, hata); else kapi.style.display = 'flex';
+  })();
   const currenciesRef = db.ref('kumbara/currencies');
   const entriesRef = db.ref('kumbara/entries');
   const potsRef = db.ref('kumbara/pots');
@@ -901,7 +928,7 @@
   /* ---------------- service worker ---------------- */
   if('serviceWorker' in navigator && location.protocol === 'https:'){
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+      navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch(() => {});
     });
   }
 </script>

@@ -8,7 +8,7 @@ name: APK
 on:
   push:
     branches: [main]
-    paths: [android/**, .github/workflows/apk.yml, kumbara.html, kumbara-bank.html, icon-192.png, icon-512.png, manifest.json]
+    paths: [android/**, .github/workflows/apk.yml, kumbara.html, kumbara-bank.html, kasa.js, icon-192.png, icon-512.png, manifest.json]
   workflow_dispatch:
     inputs:
       yeni_anahtar:
