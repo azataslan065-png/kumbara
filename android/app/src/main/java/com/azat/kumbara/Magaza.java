@@ -3,6 +3,8 @@ package com.azat.kumbara;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -62,10 +64,26 @@ final class Magaza {
         try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(MAGAZA_APK)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
     }
 
+    /* (2026-12-05, kullanıcı: "Güncelleme mevcut olduğunda, güncelleme kurulmadan giriş sağlanması ... bu açığı kullanıyor") Açıklar:
+       1) denetim 5 dakikada bir yapılıyordu: güncelleme onaylandıktan sonra uygulama kapatılıp açılsa da 5 dakika boyunca girilebiliyordu;
+       2) sonuç hiçbir yerde saklanmıyordu: her açılışta pencere ancak ağdan yanıt gelince çıkıyordu, internet kapatılınca hiç çıkmıyordu.
+       Artık bilinen bekleyen güncelleme telefona kaydedilir ve açılır açılmaz (ağ beklemeden, internetsiz de) engeller; denetim her açılış ve
+       her dönüşte yapılır (15 sn aralıkla). Yönetici güncellemeyi geri alırsa kayıt silinir, pencere kapanır. */
     static void denetle(final Activity a) {
-        if (bekleyen != null) { goster(a); return; }
+        final SharedPreferences sp = a.getSharedPreferences("magaza", Context.MODE_PRIVATE);
+        if (bekleyen == null) {
+            try {
+                long kApk = sp.getLong("bekleyenApk", 0);
+                if (kApk > 0) {
+                    long lu = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).lastUpdateTime;
+                    if (lu < kApk - 120000) bekleyen = sp.getString("bekleyenAd", "Bu uygulamanın yeni sürümü");
+                    else sp.edit().remove("bekleyenApk").remove("bekleyenAd").apply();   // güncelleme kurulmuş
+                }
+            } catch (Exception ignored) { }
+        }
+        if (bekleyen != null) goster(a);
         long t = System.currentTimeMillis();
-        if (t - son < 5L * 60 * 1000) return;
+        if (t - son < 15000) return;
         son = t;
         final Handler h = new Handler(Looper.getMainLooper());
         new Thread(() -> {
@@ -79,9 +97,15 @@ final class Magaza {
                 // (2026-11-29) Yalnızca mağazanın ONAYLADIĞI sürüm (apkMs) esas alınır. GitHub'daki APK zamanına bakılmaz: GitHub'a yüklenen ama
                 // yönetici/geliştirici Güncelle'ye basmadığı sürüm kullanıcıdan güncelleme istememeli.
                 PackageInfo pi = a.getPackageManager().getPackageInfo(a.getPackageName(), 0);
-                if (apk <= 0 || pi.lastUpdateTime >= apk - 120000) return;     // güncel
+                if (apk <= 0 || pi.lastUpdateTime >= apk - 120000) {           // güncel (ya da yönetici geri aldı): kayıt ve pencere kalkar
+                    sp.edit().remove("bekleyenApk").remove("bekleyenAd").apply();
+                    if (bekleyen != null) h.post(() -> { bekleyen = null; acik = false; try { if (pencere != null) { pencere.setOnDismissListener(null); pencere.dismiss(); } } catch (Exception ignored) { } });
+                    return;
+                }
                 String ad = ben.optString("name", ""), v = ben.optString("version", "");
-                bekleyen = (ad.isEmpty() ? "Bu uygulamanın" : ad) + (v.isEmpty() ? " yeni sürümü" : " v" + v);
+                final String yeni = (ad.isEmpty() ? "Bu uygulamanın" : ad) + (v.isEmpty() ? " yeni sürümü" : " v" + v);
+                sp.edit().putLong("bekleyenApk", apk).putString("bekleyenAd", yeni).apply();
+                bekleyen = yeni;
                 h.post(() -> goster(a));
             } catch (Exception ignored) { }
         }).start();
